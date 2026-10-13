@@ -57,6 +57,11 @@ export async function POST(req) {
   const r = await call('POST', 'task/add.php', { body });
   if (!r.ok) return fail(r);
   const task = toTask({ ...body, ...one(r.data, 'task') });
+  // task/add.php drops the notes, task/edit.php keeps them: save them with an edit right after the add.
+  if (task.id && (body.note || body.employee_note)) {
+    const saved = await call('PUT', 'task/edit.php', { body: { id: task.id, ...body } });
+    if (!saved.ok) console.error('Task added, but its notes were not saved:', task.id, saved.data?.message);
+  }
   if (task.assigneeId.toLowerCase() !== user.employeeId.toLowerCase()) {
     await pushToEmployee(task.assigneeId, { title: 'New task assigned to you', body: taskNotice(task), url: taskUrl(task) });
   }
