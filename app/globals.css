@@ -922,7 +922,7 @@ h3 {
 }
 .task-row {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto 1fr;
   gap: 14px;
   align-items: center;
   width: 100%;
@@ -993,43 +993,50 @@ h3 {
   color: var(--danger);
   font-weight: 600;
 }
-.task-side {
+/* party name on the left, priority + status pinned top-right */
+.task-head {
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 6px;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+.task-head .task-party {
+  flex: 1;
+  min-width: 0;
 }
 .task-amount {
   font-weight: 500;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
-.task-amount-wrap {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 2px;
-  min-width: 0;
-}
+/* note: own block under the meta lines, wraps up to 3 lines then "…" */
 .task-note {
-  max-width: 220px;
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1.35;
+  margin-top: 8px;
+  max-width: 640px;
+  padding: 6px 10px;
+  border-left: 3px solid var(--st-progress);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: var(--st-progress-bg);
   color: var(--st-progress);
-  text-align: right;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.45;
+  text-align: left;
+  white-space: pre-line; /* keep the user's line breaks */
+  overflow-wrap: anywhere;
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 1;
-  line-clamp: 1;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
   overflow: hidden;
-  overflow-wrap: anywhere;
-  white-space: normal;
 }
 .task-badges {
   display: flex;
-  gap: 8px;
+  gap: 6px;
   align-items: center;
+  flex-shrink: 0;
+  padding-top: 1px;
 }
 
 .badge {
@@ -1937,21 +1944,15 @@ h3 {
     font-size: 12px;
     padding-right: 8px;
   }
-  .task-side {
-    grid-column: 2;
-    flex-direction: row;
-    justify-content: space-between;
-    align-items: center;
-    width: 100%;
-    gap: 10px;
+  .task-party {
+    font-size: 15px;
   }
-  .task-amount-wrap {
-    align-items: flex-start;
-    flex: 1;
+  .task-badges {
+    gap: 4px;
   }
   .task-note {
     max-width: none;
-    text-align: left;
+    font-size: 12.5px;
   }
   .detail-grid {
     grid-template-columns: 1fr;

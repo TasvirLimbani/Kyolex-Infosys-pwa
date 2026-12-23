@@ -15,7 +15,13 @@ export default function TaskRow({ task, onClick }) {
     <button type="button" className="task-row" onClick={onClick}>
       <span className="task-id">{task.invoiceNo}</span>
       <span className="task-main">
-        <span className="task-party">{task.partyName}</span>
+        <span className="task-head">
+          <span className="task-party">{task.partyName}</span>
+          <span className="task-badges">
+            <PriorityBadge priority={task.priority} />
+            <StatusBadge status={task.status} />
+          </span>
+        </span>
         <span className="task-meta">
           {task.partyNumber && (
             <span
@@ -37,19 +43,11 @@ export default function TaskRow({ task, onClick }) {
           <span className="sep" />
           <span className="task-amount">{money(task.amount)}</span>
         </span>
-      </span>
-      <span className="task-side">
-        <span className="task-amount-wrap">
-          {task.notes && (
-            <span className="task-note" title={task.notes}>
-              {task.notes}
-            </span>
-          )}
-        </span>
-        <span className="task-badges">
-          <PriorityBadge priority={task.priority} />
-          <StatusBadge status={task.status} />
-        </span>
+        {task.notes?.trim() && (
+          <span className="task-note" title={task.notes}>
+            {task.notes.trim()}
+          </span>
+        )}
       </span>
     </button>
   );
