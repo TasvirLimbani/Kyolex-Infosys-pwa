@@ -89,7 +89,7 @@ function TasksInner() {
   const manager = canManage(user);
   const router = useRouter();
   const params = useSearchParams();
-  const [month, setMonth] = useState(monthStr());
+  const [month, setMonth] = useState(''); // '' = all months
   const [day, setDay] = useState(manager ? '' : todayStr()); // employees start on today's tasks
   const [status, setStatus] = useState('');
   const [q, setQ] = useState('');
@@ -186,8 +186,8 @@ function TasksInner() {
           {!day && (
             <>
               <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} aria-label="Month" className="month-input" />
-              <button className={`chip ${month ? '' : 'chip-on'}`} onClick={() => setMonth(month ? '' : monthStr())}>
-                {month ? 'All months' : 'This month'}
+              <button className={`chip ${month ? '' : 'chip-on'}`} aria-pressed={!month} onClick={() => setMonth(month ? '' : monthStr())}>
+                All months
               </button>
             </>
           )}
