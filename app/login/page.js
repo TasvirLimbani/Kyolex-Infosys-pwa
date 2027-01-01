@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import { Traces } from '@/components/Hero';
 import Icon from '@/components/Icon';
 
 export default function LoginPage() {
@@ -30,8 +31,10 @@ export default function LoginPage() {
 
   return (
     <div className="login-page">
-      <section className="login-side" aria-hidden="true">
-        <img className="login-logo" src="/brand/logo-light.png" alt="" />
+      <section className="login-side">
+        <Traces />
+        <Traces className="traces-flip" />
+        <img className="login-logo" src="/brand/logo-light.png" alt="Kyolex Infosys" />
         <ul className="login-points">
           <li><Icon name="check" size={20} /><span>Assign tasks and follow them to completion</span></li>
           <li><Icon name="phone" size={20} /><span>Call any party with one tap</span></li>
@@ -41,7 +44,6 @@ export default function LoginPage() {
       </section>
 
       <section className="login-card">
-        <img className="login-logo-mobile" src="/brand/logo.png" alt="Kyolex Infosys" />
         <h1>Sign in</h1>
         <p className="muted">Use the email and password your admin gave you.</p>
         <form onSubmit={submit} className="login-form">

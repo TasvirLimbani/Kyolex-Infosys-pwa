@@ -1,18 +1,25 @@
 'use client';
-import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { api } from '@/lib/client';
-import { STATUSES, PRIORITIES, labelOf, money, monthStr, prettyMonth, prettyDate, todayStr } from '@/lib/constants';
+import { STATUSES, PRIORITIES, labelOf, money, prettyMonth, prettyDate, shortDate, todayStr } from '@/lib/constants';
 import { useUser, canManage } from '@/components/UserContext';
 import TaskRow from '@/components/TaskRow';
 import TaskForm from '@/components/TaskForm';
+import useAllTasks from '@/components/useAllTasks';
 import Modal from '@/components/Modal';
 import Icon from '@/components/Icon';
-import { StatusBadge, PriorityBadge } from '@/components/Badges';
+import Hero from '@/components/Hero';
+import MonthPicker from '@/components/MonthPicker';
+import Select from '@/components/Select';
+import Skeleton from '@/components/Skeleton';
+import Toast from '@/components/Toast';
+import { PriorityBadge } from '@/components/Badges';
+
+const STEPS = STATUSES.filter((s) => s.value !== 'cancelled'); // pending, in progress, completed
 
 function StatusUpdate({ task, onSaved }) {
   const [status, setStatus] = useState(task.status);
-  const [amount, setAmount] = useState(String(task.amount));
   const [employeeNote, setEmployeeNote] = useState(task.employeeNote || '');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -21,7 +28,7 @@ function StatusUpdate({ task, onSaved }) {
     setSaving(true);
     setError('');
     try {
-      const d = await api(`/api/tasks/${task.id}`, { method: 'PUT', body: { status, amount, employeeNote } });
+      const d = await api(`/api/tasks/${task.id}`, { method: 'PUT', body: { status, employeeNote } });
       onSaved(d.task);
     } catch (e) {
       setError(e.message);
@@ -30,58 +37,72 @@ function StatusUpdate({ task, onSaved }) {
     }
   }
 
-  const dirty = status !== task.status || Number(amount) !== task.amount || employeeNote !== (task.employeeNote || '');
+  const at = STEPS.findIndex((s) => s.value === status); // -1: cancelled
+  const dirty = status !== task.status || employeeNote !== (task.employeeNote || '');
 
   return (
     <div className="task-view">
-      <div className="tv-head">
-        <div>
-          <span className="tv-invoice">{task.invoiceNo}</span>
-          <h3>{task.partyName}</h3>
-        </div>
-        <StatusBadge status={task.status} />
-      </div>
-
       {task.partyNumber && (
         <a className="tv-call" href={`tel:${task.partyNumber.replace(/[^\d+]/g, '')}`}>
-          <Icon name="phone" size={18} /> Call {task.partyNumber}
+          <span><Icon name="phone" size={19} /></span> Call {task.partyNumber}
         </a>
       )}
 
-      <dl className="detail-grid tv-facts">
+      {task.notes?.trim() && <div className="task-note"><Icon name="note" size={18} /><p>{task.notes.trim()}</p></div>}
+
+      <dl className="tv-facts">
         <div><dt>Date</dt><dd>{prettyDate(task.date)}</dd></div>
         <div><dt>Due</dt><dd>{prettyDate(task.dueDate)}</dd></div>
-        <div><dt>Priority</dt><dd className="tv-prio"><PriorityBadge priority={task.priority} />{labelOf(PRIORITIES, task.priority)}</dd></div>
+        <div><dt>Priority</dt><dd><PriorityBadge priority={task.priority} />{labelOf(PRIORITIES, task.priority)}</dd></div>
       </dl>
 
-      {task.notes && <p className="tv-notes">{task.notes}</p>}
-      {task.employeeNote && <p className="tv-notes"><strong>Employee note:</strong> {task.employeeNote}</p>}
-
-      <div className="tv-edit">
-      
-        <div className="field">
-          <span>Status</span>
-          <div className="status-picker" role="radiogroup" aria-label="Update status">
-            {STATUSES.map((s) => (
-              <button key={s.value} type="button" role="radio" aria-checked={status === s.value}
-                className={`chip sp-${s.value} ${status === s.value ? 'chip-on' : ''}`} onClick={() => setStatus(s.value)}>
-                {s.label}
-              </button>
-            ))}
-          </div>
-        </div>
-        <label className="field span-2">
-          <span>Employee note (optional)</span>
-          <textarea rows="2" value={employeeNote} onChange={(e) => setEmployeeNote(e.target.value)} />
-        </label>
+      <div className={`steps tc-${status}`} role="radiogroup" aria-label="Update status">
+        {STEPS.map((s, i) => (
+          <button key={s.value} type="button" role="radio" aria-checked={status === s.value}
+            className={`${i <= at ? 'full' : ''} ${i === at ? 'here' : ''}`} style={{ '--i': i }} onClick={() => setStatus(s.value)}>
+            <i><Icon name="tick" size={22} /></i>{s.label}
+          </button>
+        ))}
+        <button type="button" role="radio" aria-checked={status === 'cancelled'} className={`step-cancel ${status === 'cancelled' ? 'on' : ''}`}
+          onClick={() => setStatus('cancelled')}>
+          {status === 'cancelled' ? 'Cancelled' : 'Mark as cancelled'}
+        </button>
       </div>
 
+      <label className="field">
+        <span>Employee note (optional)</span>
+        <textarea rows="2" value={employeeNote} onChange={(e) => setEmployeeNote(e.target.value)} />
+      </label>
+
       {error && <p className="form-error" role="alert">{error}</p>}
-      <button className="btn btn-primary btn-block" onClick={save} disabled={saving || amount === '' || !dirty}>
+      <button className="btn btn-primary btn-block" onClick={save} disabled={saving || !dirty}>
         {saving ? 'Saving…' : 'Save changes'}
       </button>
     </div>
   );
+}
+
+const total = (list) => list.filter((t) => t.status !== 'cancelled').reduce((s, t) => s + t.amount, 0);
+
+// Same search as the server does for one month.
+const matches = (t, status, q) =>
+  (!status || t.status === status) &&
+  (!q || [String(t.id), t.invoiceNo, t.partyName, t.partyNumber, t.assigneeName].some((v) => String(v).toLowerCase().includes(q)));
+
+// Shown under the list: asks for older months whenever it comes near the screen.
+function LoadMore({ all, count }) {
+  const ref = useRef(null);
+  const { tasks, done, error, loadMore } = all;
+  useEffect(() => {
+    if (done || error) return;
+    const seen = new IntersectionObserver(([e]) => e.isIntersecting && loadMore(), { rootMargin: '600px' });
+    seen.observe(ref.current);
+    return () => seen.disconnect();
+  }, [tasks, done, error, loadMore]); // after each load look again: the end of the list may still be on screen
+
+  if (error) return <p className="form-error load-error">{error} <button className="link-btn" onClick={loadMore}>Try again</button></p>;
+  if (done) return count > 0 ? <p className="list-end">That is all: {count} {count === 1 ? 'task' : 'tasks'}</p> : null;
+  return <div ref={ref}><Skeleton rows={count ? 2 : 4} label="Loading tasks" /></div>;
 }
 
 function TasksInner() {
@@ -93,23 +114,33 @@ function TasksInner() {
   const [day, setDay] = useState(manager ? '' : todayStr()); // employees start on today's tasks
   const [status, setStatus] = useState('');
   const [q, setQ] = useState('');
-  const [tasks, setTasks] = useState(null);
+  const [monthTasks, setMonthTasks] = useState(null); // of the picked month or day
+  const all = useAllTasks();
+  const everything = !day && !month;
+  const request = useRef(0);
   const [modal, setModal] = useState(null); // { mode: 'add' } | { mode: 'edit', task }
+  const [toast, setToast] = useState(null);
+  const [opening, setOpening] = useState(null); // id of the task being fetched
   const [error, setError] = useState('');
+  const hideToast = useCallback(() => setToast(null), []);
 
   const load = useCallback(async () => {
+    const mine = ++request.current;
+    if (everything) return; // LoadMore fetches those
     const sp = new URLSearchParams();
     if (day) sp.set('date', day);
-    else if (month) sp.set('month', month);
+    else sp.set('month', month);
     if (status) sp.set('status', status);
     if (q.trim()) sp.set('q', q.trim());
     try {
       const d = await api(`/api/tasks?${sp}`);
-      setTasks(d.tasks);
+      if (mine !== request.current) return; // the filters changed meanwhile
+      setMonthTasks(d.tasks);
+      setError('');
     } catch (e) {
-      setError(e.message);
+      if (mine === request.current) setError(e.message);
     }
-  }, [month, day, status, q]);
+  }, [everything, month, day, status, q]);
 
   useEffect(() => {
     const t = setTimeout(load, q ? 250 : 0);
@@ -125,24 +156,35 @@ function TasksInner() {
       .catch((e) => setError(e.message));
   }, [openId]);
 
+  // the + button of the bottom menu opens /tasks?add=1
+  const adding = manager && params.get('add');
+  useEffect(() => {
+    if (adding) setModal({ mode: 'add' });
+  }, [adding]);
+
   // The month list can leave fields out (e.g. the employee note), so open a row with the full task.
   async function openTask(t) {
+    setOpening(t.id);
     try {
       const d = await api(`/api/tasks/${t.id}`);
       setModal({ mode: 'edit', task: d.task });
     } catch {
       setModal({ mode: 'edit', task: t });
+    } finally {
+      setOpening(null);
     }
   }
 
   function closeModal() {
     setModal(null);
-    if (openId) router.replace('/tasks');
+    if (openId || adding) router.replace('/tasks');
   }
 
-  function onSaved() {
+  function onSaved(saved) {
+    setToast({ text: modal.mode === 'add' ? 'Task added' : saved?.status === 'completed' && saved.status !== modal.task.status ? 'Task completed' : 'Changes saved' });
     closeModal();
     load();
+    all.refresh(saved, modal.task);
   }
 
   async function onDelete() {
@@ -150,11 +192,19 @@ function TasksInner() {
     if (!confirm(`Delete task #${t.id} (${t.invoiceNo})? This cannot be undone.`)) return;
     try {
       await api(`/api/tasks/${t.id}`, { method: 'DELETE' });
-      onSaved();
+      setToast({ text: 'Task deleted' });
+      closeModal();
+      load();
+      all.refresh(t);
     } catch (e) {
       alert(e.message);
     }
   }
+
+  const tasks = useMemo(
+    () => (everything ? all.tasks?.filter((t) => matches(t, status, q.trim().toLowerCase())) : monthTasks),
+    [everything, all.tasks, monthTasks, status, q]
+  );
 
   // group by month (list is already newest ID first)
   const groups = useMemo(() => {
@@ -167,45 +217,51 @@ function TasksInner() {
     return [...map.entries()].sort((a, b) => b[0].localeCompare(a[0]));
   }, [tasks]);
 
+  const today = day === todayStr();
+
+  const statusFilter = (
+    <Select className="select-chip" label="Status" value={status} onChange={(e) => setStatus(e.target.value)}
+      options={[{ value: '', label: 'All statuses' }, ...STATUSES]} />
+  );
+
   return (
     <div className="page">
-      <div className="toolbar">
-        <div className="search">
-          <Icon name="search" size={18} />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search ID, invoice, party, phone" aria-label="Search tasks" />
-        </div>
-        <div className="filters">
-          {!manager && (
-            <>
-              <input type="date" value={day} onChange={(e) => setDay(e.target.value)} aria-label="Date" className="month-input" />
-              <button className={`chip ${day ? '' : 'chip-on'}`} onClick={() => setDay(day ? '' : todayStr())}>
-                {day ? 'All dates' : 'Today'}
-              </button>
-            </>
+      <Hero lines={false}>
+        <div className="hero-tools">
+          <div className="search">
+            <Icon name="search" size={18} />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search ID, invoice, party, phone" aria-label="Search tasks" />
+          </div>
+          {manager ? (
+            <div className="filters">
+              <button className={`chip ${month ? '' : 'chip-on'}`} aria-pressed={!month} onClick={() => setMonth('')}>All months</button>
+              <MonthPicker value={month} onChange={setMonth} allowAll />
+              {statusFilter}
+            </div>
+          ) : (
+            <div className="filters">
+              <button className={`chip ${today ? 'chip-on' : ''}`} aria-pressed={today} onClick={() => setDay(todayStr())}>Today</button>
+              <button className={`chip ${day || month ? '' : 'chip-on'}`} aria-pressed={!day && !month} onClick={() => { setDay(''); setMonth(''); }}>All</button>
+              {day ? (
+                <label className={`chip date-chip ${today ? '' : 'chip-on'}`}>
+                  {today ? 'Date' : shortDate(day)} <Icon name="down" size={16} />
+                  <input type="date" value={day} onChange={(e) => setDay(e.target.value)} onClick={(e) => { try { e.currentTarget.showPicker(); } catch {} }} aria-label="Date" />
+                </label>
+              ) : <MonthPicker value={month} onChange={setMonth} allowAll />}
+              {statusFilter}
+            </div>
           )}
-          {!day && (
-            <>
-              <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} aria-label="Month" className="month-input" />
-              <button className={`chip ${month ? '' : 'chip-on'}`} aria-pressed={!month} onClick={() => setMonth(month ? '' : monthStr())}>
-                All months
-              </button>
-            </>
+          {manager && (
+            <button className="btn btn-primary add-btn" onClick={() => setModal({ mode: 'add' })}>
+              <Icon name="plus" size={18} /> Add task
+            </button>
           )}
-          <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status">
-            <option value="">All statuses</option>
-            {STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-          </select>
         </div>
-        {manager && (
-          <button className="btn btn-primary add-btn" onClick={() => setModal({ mode: 'add' })}>
-            <Icon name="plus" size={18} /> Add task
-          </button>
-        )}
-      </div>
+      </Hero>
 
       {error && <p className="form-error">{error}</p>}
-      {!tasks ? (
-        <div className="loading">Loading tasks…</div>
+      {everything && !tasks?.length && !all.done ? null : !tasks ? (
+        !error && <Skeleton label="Loading tasks" />
       ) : tasks.length === 0 ? (
         <div className="empty-block">
           <p>No tasks match these filters.</p>
@@ -217,21 +273,22 @@ function TasksInner() {
             <div className="month-head">
               <h3>{prettyMonth(m)}</h3>
               <span className="muted">
-                {list.length} {list.length === 1 ? 'task' : 'tasks'}, {money(list.filter((t) => t.status !== 'cancelled').reduce((s, t) => s + t.amount, 0))}
+                {list.length} {list.length === 1 ? 'task' : 'tasks'}{total(list) > 0 && `, ${money(total(list))}`}
               </span>
             </div>
             <div className="task-list">
-              {list.map((t) => <TaskRow key={t.id} task={t} onClick={() => openTask(t)} />)}
+              {list.map((t, i) => <TaskRow key={t.id} task={t} index={i} busy={opening === t.id} onClick={() => openTask(t)} />)}
             </div>
           </section>
         ))
       )}
 
-      {manager && <button className="fab" onClick={() => setModal({ mode: 'add' })} aria-label="Add task"><Icon name="plus" size={26} /></button>}
+      {everything && <LoadMore all={all} count={tasks?.length || 0} />}
 
       {modal && (
         <Modal
-          title={modal.mode === 'add' ? 'Add task' : `Task #${modal.task.id}`}
+          title={modal.mode === 'add' ? 'Add task' : manager ? `Task #${modal.task.id}` : modal.task.partyName}
+          kicker={modal.mode === 'edit' && !manager ? modal.task.invoiceNo : ''}
           onClose={closeModal}
           wide
         >
@@ -244,13 +301,14 @@ function TasksInner() {
           )}
         </Modal>
       )}
+      <Toast toast={toast} onDone={hideToast} />
     </div>
   );
 }
 
 export default function TasksPage() {
   return (
-    <Suspense fallback={<div className="loading">Loading tasks…</div>}>
+    <Suspense fallback={<Skeleton label="Loading tasks" />}>
       <TasksInner />
     </Suspense>
   );

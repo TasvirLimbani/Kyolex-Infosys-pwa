@@ -3,7 +3,9 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { api } from '@/lib/client';
 import { money, prettyDate } from '@/lib/constants';
+import Hero, { MoneyFigure } from '@/components/Hero';
 import Icon from '@/components/Icon';
+import Skeleton from '@/components/Skeleton';
 
 export default function ReportsPage() {
   const [data, setData] = useState(null);
@@ -21,25 +23,21 @@ export default function ReportsPage() {
 
   return (
     <div className="page">
-      {data && (
-        <section className="stats stats-compact">
-          <div className="stat"><span className="stat-label">Parties</span><span className="stat-value">{data.parties.length}</span></div>
-          <div className="stat"><span className="stat-label">Billed</span><span className="stat-value">{money(data.totals.totalAmount)}</span></div>
-          <div className="stat"><span className="stat-label">Collected</span><span className="stat-value">{money(data.totals.collected)}</span></div>
-          <div className="stat"><span className="stat-label">Outstanding</span><span className="stat-value">{money(data.totals.outstanding)}</span></div>
-        </section>
-      )}
-
-      <div className="toolbar">
+      <Hero>
+        {data && (
+          <MoneyFigure label={`Collected from ${data.parties.length} ${data.parties.length === 1 ? 'party' : 'parties'}`}
+            collected={data.totals.collected} total={data.totals.totalAmount}
+            foot={`${money(data.totals.outstanding)} outstanding of ${money(data.totals.totalAmount)} billed`} />
+        )}
         <div className="search">
           <Icon name="search" size={18} />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search party or phone" aria-label="Search parties" />
         </div>
-      </div>
+      </Hero>
 
       {error && <p className="form-error">{error}</p>}
       {!data ? (
-        <div className="loading">Loading report…</div>
+        !error && <Skeleton label="Loading report" />
       ) : rows.length === 0 ? (
         <div className="empty-block">
           <p>{data.parties.length ? 'No party matches your search.' : 'No parties yet. A party appears here when you add a task for it.'}</p>
@@ -54,10 +52,10 @@ export default function ReportsPage() {
               </tr>
             </thead>
             <tbody>
-              {rows.map((p) => (
-                <tr key={p.id}>
+              {rows.map((p, i) => (
+                <tr key={p.id} style={{ '--i': Math.min(i, 8) }}>
                   <td className="cell-title"><Link href={`/reports/${encodeURIComponent(p.id)}`} className="party-link">{p.name}</Link></td>
-                  <td data-label="Phone">{p.number}</td>
+                  <td data-label="Phone"><a className="tel-link" href={`tel:${p.number}`}>{p.number}</a></td>
                   <td className="num" data-label="Tasks">{p.totalTasks}</td>
                   <td className="num" data-label="Billed">{money(p.totalAmount)}</td>
                   <td className="num pos" data-label="Collected">{money(p.collected)}</td>
@@ -72,7 +70,6 @@ export default function ReportsPage() {
           </table>
         </div>
       )}
-
     </div>
   );
 }

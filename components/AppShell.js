@@ -1,10 +1,10 @@
 'use client';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { api } from '@/lib/client';
-import { ROLES, labelOf } from '@/lib/constants';
-import { UserContext } from './UserContext';
+import { ROLES, labelOf, initialsOf } from '@/lib/constants';
+import { UserContext, canManage } from './UserContext';
 import NotificationBell, { alertsSignOut } from './NotificationBell';
 import Icon from './Icon';
 
@@ -42,11 +42,11 @@ export default function AppShell({ children }) {
 
   const items = NAV.filter((n) => n.roles.includes(user.role));
   const current = items.find((n) => pathname.startsWith(n.href));
-  const initials = user.name.split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase();
+  const manager = canManage(user);
 
   return (
     <UserContext.Provider value={user}>
-      <div className="shell">
+      <div className={`shell ${manager ? '' : 'shell-solo'}`}>
         <aside className="sidebar">
           <div className="brand"><img className="brand-mark" src="/brand/mark.png" alt="" /><span className="brand-name"><b>Kyolex</b> Infosys</span></div>
           <nav className="side-nav">
@@ -57,7 +57,7 @@ export default function AppShell({ children }) {
             ))}
           </nav>
           <div className="side-user">
-            <span className="avatar">{initials}</span>
+            <span className="avatar">{initialsOf(user.name)}</span>
             <span className="side-user-text">
               <strong>{user.name}</strong>
               <small>{labelOf(ROLES, user.role)}, {user.employeeId}</small>
@@ -77,14 +77,20 @@ export default function AppShell({ children }) {
           <main className="content">{children}</main>
         </div>
 
-        <nav className="bottom-nav">
-          {items.map((n) => (
-            <Link key={n.href} href={n.href} className={pathname.startsWith(n.href) ? 'active' : ''}>
-              <Icon name={n.icon} size={22} />
-              <span>{n.label}</span>
-            </Link>
-          ))}
-        </nav>
+        {/* employees only have Tasks, so they need no menu */}
+        {manager && (
+          <nav className="bottom-nav">
+            {items.map((n, i) => (
+              <Fragment key={n.href}>
+                {i === 2 && <Link href="/tasks?add=1" className="nav-add" aria-label="Add task"><Icon name="plus" size={26} /></Link>}
+                <Link href={n.href} className={pathname.startsWith(n.href) ? 'active' : ''}>
+                  <Icon name={n.icon} size={22} />
+                  <span>{n.label}</span>
+                </Link>
+              </Fragment>
+            ))}
+          </nav>
+        )}
       </div>
     </UserContext.Provider>
   );

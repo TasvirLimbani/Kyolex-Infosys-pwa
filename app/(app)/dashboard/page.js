@@ -4,6 +4,10 @@ import { useRouter } from 'next/navigation';
 import { api } from '@/lib/client';
 import { money, monthStr, todayStr, prettyMonth, prettyDate } from '@/lib/constants';
 import BarChart from '@/components/BarChart';
+import CountUp from '@/components/CountUp';
+import Hero, { MoneyFigure } from '@/components/Hero';
+import MonthPicker from '@/components/MonthPicker';
+import Skeleton from '@/components/Skeleton';
 import TaskRow from '@/components/TaskRow';
 import { useUser } from '@/components/UserContext';
 
@@ -22,75 +26,65 @@ export default function DashboardPage() {
   const [error, setError] = useState('');
 
   useEffect(() => {
+    let live = true; // ignore a slow reply for a month that is no longer picked
     api(`/api/dashboard?today=${todayStr()}&month=${month}`)
-      .then(setData)
-      .catch((e) => setError(e.message));
+      .then((d) => live && setData(d))
+      .catch((e) => live && setError(e.message));
+    return () => { live = false; };
   }, [month]);
 
-  if (error) return <p className="form-error">{error}</p>;
-  if (!data) return <div className="loading">Loading overview…</div>;
+  if (error) return <div className="page"><p className="form-error">{error}</p></div>;
+  if (!data) return <div className="page"><Skeleton hero label="Loading overview" /></div>;
 
   const { stats, activity, monthly, recent } = data;
 
   return (
-    <div className="dash">
-      <section className="greeting">
-        <h2>Hello, {user.name.split(' ')[0]}</h2>
-        <p className="muted">{prettyDate(todayStr())}</p>
+    <div className="page dash">
+      <Hero>
+        <p className="hero-hello">Hello, {user.name.split(' ')[0]}</p>
+        <p className="hero-label">{prettyDate(todayStr())}</p>
+        <MoneyFigure label="Total collected" collected={stats.totalCollected} total={stats.totalCollected + stats.outstanding}
+          foot={`${money(stats.outstanding)} still to collect`} />
+      </Hero>
+
+      <section className="card pair">
+        <div><b><CountUp value={stats.activeEmployees} /></b><span>Active employees</span></div>
+        <div><b><CountUp value={stats.inProgress} /></b><span>Tasks in progress</span></div>
       </section>
 
-      <section className="stats">
-        <div className="stat stat-hero">
-          <span className="stat-label">Total collected</span>
-          <span className="stat-value">{money(stats.totalCollected)}</span>
-          <span className="stat-foot">{money(stats.outstanding)} still to collect</span>
+      <section className="card month-card">
+        <div className="card-head">
+          <h3>{month === monthStr() ? 'This month' : prettyMonth(month)}</h3>
+          <MonthPicker value={month} onChange={setMonth} />
         </div>
-        <div className="stat">
-          <span className="stat-label">Active employees</span>
-          <span className="stat-value">{stats.activeEmployees}</span>
+        <div className="triple">
+          <div><b><CountUp value={monthly.total} /></b><span>Total tasks</span></div>
+          <div className="tc-pending"><b><CountUp value={monthly.pending} /></b><span>Pending</span></div>
+          <div className="tc-completed"><b><CountUp value={monthly.completed} /></b><span>Completed</span></div>
         </div>
-        <div className="stat">
-          <span className="stat-label">Tasks in progress</span>
-          <span className="stat-value">{stats.inProgress}</span>
+        <div className="stack" aria-hidden="true">
+          {SUMMARY.map((s) => <i key={s.key} className={`st-fill-${s.key}`} style={{ flexGrow: monthly[s.key] }} hidden={!monthly[s.key]} />)}
         </div>
-      </section>
-
-      <section className="panel panel-chart">
-        <div className="panel-head"><h3>Task activity</h3><span className="muted">Last 7 days</span></div>
-        {activity.length ? <BarChart data={activity} /> : <p className="empty">No activity yet.</p>}
-      </section>
-
-      <section className="panel panel-summary">
-        <div className="panel-head">
-          <h3>Monthly summary</h3>
-          <input type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} aria-label="Month" className="month-input" />
-        </div>
-        <p className="summary-total"><b>{monthly.total}</b> tasks in {prettyMonth(monthly.month)}</p>
-        <ul className="summary-list">
-          {SUMMARY.map((s) => {
-            const n = monthly[s.key];
-            const pct = monthly.total ? Math.round((n / monthly.total) * 100) : 0;
-            return (
-              <li key={s.key}>
-                <span className="summary-label"><i className={`dot st-dot-${s.key}`} />{s.label}</span>
-                <span className="summary-count">{n}</span>
-                <span className="summary-bar"><span className={`fill st-fill-${s.key}`} style={{ width: `${pct}%` }} /></span>
-              </li>
-            );
-          })}
+        <ul className="month-rest">
+          <li><i className="dot st-fill-in_progress" />In progress<b>{monthly.in_progress}</b></li>
+          <li><i className="dot st-fill-cancelled" />Cancelled<b>{monthly.cancelled}</b></li>
         </ul>
       </section>
 
-      <section className="panel panel-recent">
-        <div className="panel-head">
-          <h3>Today's tasks</h3>
+      <section className="card chart-card">
+        {activity.length ? <BarChart title="Last 7 days" data={activity} /> : <p className="empty">No activity yet.</p>}
+      </section>
+
+      <section className="recent">
+        <div className="month-head">
+          <h3>Today&apos;s tasks</h3>
           <button className="link-btn" onClick={() => router.push('/tasks')}>View all tasks</button>
         </div>
         {recent.length === 0 ? (
-          <p className="empty">No tasks added today.</p>
+          <div className="empty-block"><p>No tasks added today.</p></div>
         ) : (
           <div className="task-list">
-            {recent.map((t) => <TaskRow key={t.id} task={t} onClick={() => router.push(`/tasks?task=${t.id}`)} />)}
+            {recent.map((t, i) => <TaskRow key={t.id} task={t} index={i} onClick={() => router.push(`/tasks?task=${t.id}`)} />)}
           </div>
         )}
       </section>

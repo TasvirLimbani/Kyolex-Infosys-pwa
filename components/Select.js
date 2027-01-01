@@ -5,7 +5,7 @@ import Icon from './Icon';
 // Dropdown drawn by the app itself. The phone's own <select> popup opens in the wrong place
 // inside the bottom sheet, so the list is rendered here, right under the field.
 // options: [{ value, label }]. onChange gets { target: { value } } like a native select.
-export default function Select({ value, onChange, options, placeholder = 'Select', required, label }) {
+export default function Select({ value, onChange, options, placeholder = 'Select', required, label, className = '' }) {
   const [open, setOpen] = useState(false);
   const box = useRef(null);
   const list = useRef(null);
@@ -32,7 +32,7 @@ export default function Select({ value, onChange, options, placeholder = 'Select
   }
 
   return (
-    <div className="select" ref={box} onKeyDown={onKeyDown}>
+    <div className={`select ${className}`} ref={box} onKeyDown={onKeyDown}>
       <button type="button" className={`select-btn ${open ? 'open' : ''}`} onClick={() => setOpen((o) => !o)}
         aria-haspopup="listbox" aria-expanded={open} aria-label={label}>
         <span className={current ? '' : 'select-empty'}>{current ? current.label : placeholder}</span>

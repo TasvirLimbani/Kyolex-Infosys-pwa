@@ -5,7 +5,9 @@ import { useRouter } from 'next/navigation';
 import { api } from '@/lib/client';
 import { money, prettyDate } from '@/lib/constants';
 import TaskRow from '@/components/TaskRow';
+import Hero, { MoneyFigure } from '@/components/Hero';
 import Icon from '@/components/Icon';
+import Skeleton from '@/components/Skeleton';
 
 export default function PartyDetailPage({ params }) {
   const router = useRouter();
@@ -27,44 +29,33 @@ export default function PartyDetailPage({ params }) {
       <p className="form-error">{error}</p>
     </div>
   );
-  if (!data) return <div className="loading">Loading party…</div>;
+  if (!data) return <div className="page"><Skeleton hero label="Loading party" /></div>;
 
   const { party, summary, tasks } = data;
 
   return (
     <div className="page">
-      <Link href="/reports" className="back-link"><Icon name="back" size={18} /> Reports</Link>
-
-      <section className="party-head">
-        <div>
+      <Hero>
+        <Link href="/reports" className="back-link"><Icon name="back" size={18} /> Reports</Link>
+        <div className="party-head">
           <h2>{party.name}</h2>
-          <p className="party-contact">
-            <a href={`tel:${party.number}`}><Icon name="phone" size={16} /> {party.number}</a>
-          </p>
+          {party.number && <a className="call-btn" href={`tel:${party.number}`}><Icon name="phone" size={16} /> {party.number}</a>}
         </div>
-      </section>
+        <MoneyFigure label="Collected" collected={summary.collected} total={summary.totalAmount}
+          foot={`${money(summary.outstanding)} outstanding of ${money(summary.totalAmount)} billed`} />
+      </Hero>
 
-      <section className="stats stats-compact">
-        <div className="stat"><span className="stat-label">Tasks</span><span className="stat-value">{summary.totalTasks}</span></div>
-        <div className="stat"><span className="stat-label">Billed</span><span className="stat-value">{money(summary.totalAmount)}</span></div>
-        <div className="stat"><span className="stat-label">Collected</span><span className="stat-value">{money(summary.collected)}</span></div>
-        <div className="stat"><span className="stat-label">Outstanding</span><span className="stat-value">{money(summary.outstanding)}</span></div>
-      </section>
-
-      <section className="panel">
-        <div className="panel-head">
-          <h3>Tasks for this party</h3>
-          {summary.lastDate && <span className="muted">Last on {prettyDate(summary.lastDate)}</span>}
+      <div className="month-head">
+        <h3>{summary.totalTasks} {summary.totalTasks === 1 ? 'task' : 'tasks'}</h3>
+        {summary.lastDate && <span className="muted">Last on {prettyDate(summary.lastDate)}</span>}
+      </div>
+      {tasks.length === 0 ? (
+        <div className="empty-block"><p>No tasks for this party yet.</p></div>
+      ) : (
+        <div className="task-list">
+          {tasks.map((t, i) => <TaskRow key={t.id} task={t} index={i} onClick={() => router.push(`/tasks?task=${t.id}`)} />)}
         </div>
-        {tasks.length === 0 ? (
-          <p className="empty">No tasks for this party yet.</p>
-        ) : (
-          <div className="task-list">
-            {tasks.map((t) => <TaskRow key={t.id} task={t} onClick={() => router.push(`/tasks?task=${t.id}`)} />)}
-          </div>
-        )}
-      </section>
-
+      )}
     </div>
   );
 }

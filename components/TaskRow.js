@@ -1,54 +1,32 @@
-import { StatusBadge, PriorityBadge } from "./Badges";
-import Icon from "./Icon";
-import { money, prettyDate, todayStr } from "@/lib/constants";
+import { StatusTrace, PriorityBadge } from './Badges';
+import Icon from './Icon';
+import { money, shortDate, todayStr } from '@/lib/constants';
 
-export default function TaskRow({ task, onClick }) {
-  // tap the number to call, without opening the task
-  function dial(e) {
-    e.stopPropagation();
-    window.location.href = `tel:${task.partyNumber.replace(/[^\d+]/g, "")}`;
-  }
-  const overdue =
-    (task.status === "pending" || task.status === "in_progress") &&
-    task.dueDate < todayStr();
+export default function TaskRow({ task, onClick, index = 0, busy = false }) {
+  const overdue = (task.status === 'pending' || task.status === 'in_progress') && task.dueDate && task.dueDate < todayStr();
+  const note = task.notes?.trim();
+  const about = [task.invoiceNo, task.assigneeName.split(' ')[0]].filter(Boolean).join(', ');
   return (
-    <button type="button" className="task-row" onClick={onClick}>
-      <span className="task-id">{task.invoiceNo}</span>
-      <span className="task-main">
-        <span className="task-head">
-          <span className="task-party">{task.partyName}</span>
-          <span className="task-badges">
-            <PriorityBadge priority={task.priority} />
-            <StatusBadge status={task.status} />
-          </span>
-        </span>
-        <span className="task-meta">
-          {task.partyNumber && (
-            <span
-              className="tel-link"
-              role="link"
-              onClick={dial}
-              title={`Call ${task.partyNumber}`}
-            >
-              <Icon name="phone" size={13} /> {task.partyNumber}
-            </span>
-          )}
-        </span>
-        <span className="task-meta">
-          {task.assigneeName}
-          <span className="sep" />
-          <span className={overdue ? "overdue" : ""}>
-            Due {prettyDate(task.dueDate)}
-          </span>
-          <span className="sep" />
-          <span className="task-amount">{money(task.amount)}</span>
-        </span>
-        {task.notes?.trim() && (
-          <span className="task-note" title={task.notes}>
-            {task.notes.trim()}
-          </span>
+    <article className={`task-card ${busy ? 'busy' : ''}`} style={{ '--i': Math.min(index, 8) }}>
+      {/* covers the whole card; the call link sits above it */}
+      <button type="button" className="task-open" onClick={onClick} aria-label={`Open ${task.partyName}`} />
+      <div className="task-main">
+        <h4>{task.partyName} <PriorityBadge priority={task.priority} /></h4>
+        <p className="task-meta">
+          {about}{task.dueDate && <>, <span className={overdue ? 'overdue' : ''}>due {shortDate(task.dueDate)}</span></>}
+        </p>
+        <StatusTrace status={task.status} />
+      </div>
+      <div className="task-side">
+        {task.amount > 0 && <b>{money(task.amount)}</b>}
+        {task.partyNumber && (
+          <a className="call-round" href={`tel:${task.partyNumber.replace(/[^\d+]/g, '')}`} aria-label={`Call ${task.partyName}`} title={`Call ${task.partyNumber}`}>
+            <Icon name="phone" size={18} />
+          </a>
         )}
-      </span>
-    </button>
+      </div>
+      {/* shown in full, so nobody has to open the task to read what to do */}
+      {note && <div className="task-note"><Icon name="note" size={18} /><p>{note}</p></div>}
+    </article>
   );
 }
