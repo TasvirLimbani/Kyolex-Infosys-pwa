@@ -1,4 +1,5 @@
 import './globals.css';
+import Connection from '@/components/Connection';
 import RegisterSW from '@/components/RegisterSW';
 
 export const metadata = {
@@ -28,6 +29,7 @@ export default function RootLayout({ children }) {
       </head>
       <body>
         {children}
+        <Connection />
         <RegisterSW />
       </body>
     </html>

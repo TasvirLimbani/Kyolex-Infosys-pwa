@@ -7,6 +7,7 @@ import { useUser, canManage } from '@/components/UserContext';
 import TaskRow from '@/components/TaskRow';
 import TaskForm from '@/components/TaskForm';
 import useAllTasks from '@/components/useAllTasks';
+import LoadMore, { PAGE, usePaged } from '@/components/LoadMore';
 import Modal from '@/components/Modal';
 import Icon from '@/components/Icon';
 import Hero from '@/components/Hero';
@@ -89,22 +90,6 @@ const matches = (t, status, q) =>
   (!status || t.status === status) &&
   (!q || [String(t.id), t.invoiceNo, t.partyName, t.partyNumber, t.assigneeName].some((v) => String(v).toLowerCase().includes(q)));
 
-// Shown under the list: asks for older months whenever it comes near the screen.
-function LoadMore({ all, count }) {
-  const ref = useRef(null);
-  const { tasks, done, error, loadMore } = all;
-  useEffect(() => {
-    if (done || error) return;
-    const seen = new IntersectionObserver(([e]) => e.isIntersecting && loadMore(), { rootMargin: '600px' });
-    seen.observe(ref.current);
-    return () => seen.disconnect();
-  }, [tasks, done, error, loadMore]); // after each load look again: the end of the list may still be on screen
-
-  if (error) return <p className="form-error load-error">{error} <button className="link-btn" onClick={loadMore}>Try again</button></p>;
-  if (done) return count > 0 ? <p className="list-end">That is all: {count} {count === 1 ? 'task' : 'tasks'}</p> : null;
-  return <div ref={ref}><Skeleton rows={count ? 2 : 4} label="Loading tasks" /></div>;
-}
-
 function TasksInner() {
   const user = useUser();
   const manager = canManage(user);
@@ -115,7 +100,8 @@ function TasksInner() {
   const [status, setStatus] = useState('');
   const [q, setQ] = useState('');
   const [monthTasks, setMonthTasks] = useState(null); // of the picked month or day
-  const all = useAllTasks();
+  const all = useAllTasks(manager ? `oldest-${user.id}` : ''); // an employee can be given an older task any time
+  const [shown, showMore] = usePaged([month, day, status, q].join('|'));
   const everything = !day && !month;
   const request = useRef(0);
   const [modal, setModal] = useState(null); // { mode: 'add' } | { mode: 'edit', task }
@@ -214,7 +200,11 @@ function TasksInner() {
       if (!map.has(m)) map.set(m, []);
       map.get(m).push(t);
     });
-    return [...map.entries()].sort((a, b) => b[0].localeCompare(a[0]));
+    let before = 0;
+    return [...map.entries()].sort((a, b) => b[0].localeCompare(a[0])).map(([m, list]) => {
+      before += list.length;
+      return { month: m, list, start: before - list.length };
+    });
   }, [tasks]);
 
   const today = day === todayStr();
@@ -268,7 +258,7 @@ function TasksInner() {
           {manager && <button className="btn btn-primary" onClick={() => setModal({ mode: 'add' })}>Add a task</button>}
         </div>
       ) : (
-        groups.map(([m, list]) => (
+        groups.filter((g) => g.start < shown).map(({ month: m, list, start }) => (
           <section key={m} className="month-group">
             <div className="month-head">
               <h3>{prettyMonth(m)}</h3>
@@ -277,13 +267,13 @@ function TasksInner() {
               </span>
             </div>
             <div className="task-list">
-              {list.map((t, i) => <TaskRow key={t.id} task={t} index={i} busy={opening === t.id} onClick={() => openTask(t)} />)}
+              {list.slice(0, shown - start).map((t, i) => <TaskRow key={t.id} task={t} index={(start + i) % PAGE} busy={opening === t.id} onClick={() => openTask(t)} />)}
             </div>
           </section>
         ))
       )}
 
-      {everything && <LoadMore all={all} count={tasks?.length || 0} />}
+      {(everything || tasks) && <LoadMore count={tasks?.length || 0} shown={shown} onMore={showMore} all={everything ? all : null} />}
 
       {modal && (
         <Modal

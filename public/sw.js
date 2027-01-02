@@ -1,4 +1,4 @@
-const CACHE = 'kyolex-v1';
+const CACHE = 'kyolex-v2';
 const DEV = ['localhost', '127.0.0.1'].includes(self.location.hostname); // dev server: no caching, it would serve stale chunks
 const PRECACHE = ['/offline.html', '/manifest.json', '/icons/icon-192.png', '/icons/icon-512.png'];
 

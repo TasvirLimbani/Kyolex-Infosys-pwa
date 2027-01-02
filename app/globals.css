@@ -1477,6 +1477,21 @@ h3 {
   font-size: 14px;
   color: var(--muted);
 }
+/* the number is being checked */
+.emp-count.updating b,
+.checking .hero-value {
+  animation: updating 1.1s ease-in-out infinite alternate;
+}
+@keyframes updating {
+  to {
+    opacity: 0.45;
+  }
+}
+.emp-count .shimmer {
+  display: block;
+  width: 76px;
+  height: 14px;
+}
 .emp-count b {
   color: var(--text);
   font-variant-numeric: tabular-nums;
@@ -1499,43 +1514,70 @@ h3 {
 }
 
 /* ---------- reports ---------- */
-.table-wrap {
-  overflow-x: auto;
+.party-cards {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+}
+.party-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  align-content: start;
+  gap: 0 14px;
   background: var(--card);
   border-radius: var(--radius-lg);
+  padding: 14px 16px;
+  animation: rise 0.6s var(--ease) backwards;
+  animation-delay: calc(var(--i) * 60ms);
 }
-.table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 14px;
+.party-card .avatar {
+  width: 46px;
+  height: 46px;
 }
-.table th {
-  text-align: left;
-  font-weight: 600;
-  color: var(--muted);
-  padding: 14px;
-  border-bottom: 1px solid var(--line);
-  white-space: nowrap;
+.party-card .call-round {
+  margin: 0;
+}
+.party-main h3 {
+  font-size: 16px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.party-main .task-meta {
+  margin-top: 3px;
+}
+.party-money {
+  grid-column: 1 / -1;
+  margin-top: 13px;
+}
+.party-money p {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 12px;
+  margin-top: 8px;
   font-size: 13px;
+  color: var(--muted);
 }
-.table td {
-  padding: 12px 14px;
-  border-bottom: 1px solid var(--line);
-  white-space: nowrap;
-}
-.table tr:last-child td {
-  border-bottom: 0;
-}
-.table tbody tr {
-  animation: fade 0.4s backwards;
-  animation-delay: calc(var(--i, 0) * 35ms);
-}
-.table tbody tr:hover {
-  background: #f8f8fa;
-}
-.table .num {
-  text-align: right;
+.party-money b {
+  font-size: 15px;
+  font-weight: 800;
   font-variant-numeric: tabular-nums;
+}
+.party-meter {
+  height: 7px;
+  border-radius: 7px;
+  background: #f9e7bd;
+  overflow: hidden;
+}
+.party-meter span {
+  display: block;
+  height: 100%;
+  border-radius: 7px;
+  background: #2c9a62;
+  transform-origin: left;
+  animation: widen 0.9s var(--ease) 0.25s backwards;
 }
 .pos {
   color: var(--st-done);
@@ -1549,12 +1591,12 @@ h3 {
   font-weight: 700;
   color: var(--text);
 }
-.party-link:hover {
-  color: var(--green);
-}
-.tel-link {
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
+/* the whole card opens the party; the call button sits above it */
+.party-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-lg);
 }
 .back-link {
   display: inline-flex;
@@ -1816,6 +1858,117 @@ h3 {
   animation: draw 0.35s 0.4s backwards;
 }
 
+/* ---------- internet off or slow ---------- */
+.off-screen {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 24px;
+  border: 0;
+  overflow: auto;
+  background: var(--pine);
+  color: #fff;
+  text-align: center;
+  z-index: 130;
+  animation: fade 0.3s backwards;
+}
+.off-screen[open] {
+  display: grid;
+  place-items: center;
+}
+.off-body {
+  position: relative;
+  max-width: 340px;
+  animation: rise 0.5s var(--ease) backwards;
+}
+.off-mark {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 128px;
+  height: 128px;
+  margin-bottom: 26px;
+  border-radius: 50%;
+  background: var(--pine-2);
+  color: var(--marigold);
+}
+/* the line through the signal */
+.off-mark::after {
+  content: "";
+  position: absolute;
+  width: 84px;
+  height: 5px;
+  border-radius: 3px;
+  background: #fff;
+  box-shadow: 0 0 0 5px var(--pine-2);
+  rotate: 45deg;
+  animation: off-line 0.45s var(--ease) 0.35s backwards;
+}
+@keyframes off-line {
+  from {
+    scale: 0 1;
+  }
+}
+.off-body h2 {
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.off-body p {
+  margin: 10px 0 26px;
+  color: var(--on-dark);
+}
+.off-body .btn {
+  min-width: 160px;
+}
+/* the arcs light up one after another: looking for a signal */
+.signal path {
+  animation: signal 1.8s infinite;
+}
+.signal path:nth-child(2) {
+  animation-delay: 0.25s;
+}
+.signal path:nth-child(3) {
+  animation-delay: 0.5s;
+}
+@keyframes signal {
+  0%,
+  70%,
+  100% {
+    opacity: 0.25;
+  }
+  25%,
+  45% {
+    opacity: 1;
+  }
+}
+.slow-wrap {
+  position: fixed;
+  z-index: 120;
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  left: 16px;
+  right: 16px;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.slow-note {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 18px 10px 14px;
+  border-radius: 999px;
+  background: var(--marigold);
+  color: var(--pine);
+  font-weight: 700;
+  box-shadow: 0 14px 30px -12px #0009;
+  animation: rise 0.4s var(--ease) backwards;
+}
+
 /* ---------- loading ---------- */
 .skeleton {
   display: flex;
@@ -1833,6 +1986,9 @@ h3 {
   display: block;
   height: 14px;
   width: 52%;
+}
+.skeleton i,
+.shimmer {
   border-radius: 7px;
   background: linear-gradient(90deg, #ececf0 30%, #f8f8fa 50%, #ececf0 70%) 0
     0 / 300% 100%;
@@ -1991,7 +2147,7 @@ h3 {
 .field input,
 .field textarea,
 .search,
-.table tbody tr {
+.party-card {
   transition:
     background-color 0.2s,
     color 0.2s,
@@ -2008,7 +2164,8 @@ h3 {
 .month-grid button:active {
   transform: scale(0.95);
 }
-.task-card:has(.task-open:active) {
+.task-card:has(.task-open:active),
+.party-card:has(.party-link:active) {
   transform: scale(0.98);
 }
 .form-error {
@@ -2016,7 +2173,7 @@ h3 {
 }
 
 .page
-  > :not(.hero):not(.task-list):not(.emp-list):not(.toast-wrap):not(.skeleton) {
+  > :not(.hero):not(.task-list):not(.emp-list):not(.party-cards):not(.toast-wrap):not(.skeleton) {
   animation: rise 0.42s var(--ease) backwards;
 }
 .hero > :not(.traces) {
@@ -2069,7 +2226,8 @@ h3 {
 
 @media (hover: hover) {
   .task-card:hover,
-  .emp-card:hover {
+  .emp-card:hover,
+  .party-card:hover {
     box-shadow: 0 16px 30px -20px #0006;
     transform: translateY(-2px);
   }
@@ -2232,77 +2390,6 @@ h3 {
     margin-top: 8px;
     left: 0;
     right: auto;
-  }
-
-  /* the report table becomes one card per party */
-  .table-wrap {
-    overflow: visible;
-    background: none;
-    border-radius: 0;
-  }
-  .table,
-  .table td {
-    display: block;
-  }
-  .table thead {
-    display: none;
-  }
-  .table tbody {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-  .table tbody tr {
-    position: relative;
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 12px;
-    background: var(--card);
-    border-radius: var(--radius-lg);
-    padding: 15px 16px;
-    animation: rise 0.42s var(--ease) backwards;
-    animation-delay: calc(var(--i, 0) * 45ms);
-  }
-  .table tbody tr:hover {
-    background: var(--card);
-  }
-  .table td,
-  .table tr:last-child td,
-  .table td.num {
-    padding: 0;
-    border: 0;
-    white-space: normal;
-    text-align: left;
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-  .table td[data-label]::before {
-    content: attr(data-label);
-    display: block;
-    font-size: 12.5px;
-    font-weight: 500;
-    color: var(--muted);
-  }
-  .table td.cell-title {
-    order: -1;
-    grid-column: 1 / -1;
-    font-size: 17px;
-    padding-right: 48px;
-  }
-  .table .party-link::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: var(--radius-lg);
-  }
-  .table .tel-link {
-    position: relative;
-    z-index: 1;
-  }
-  .table td.row-actions {
-    position: absolute;
-    top: 6px;
-    right: 8px;
   }
 
   .login-page {

@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { Traces } from '@/components/Hero';
 import Icon from '@/components/Icon';
+import { request } from '@/lib/client';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
@@ -15,12 +16,11 @@ export default function LoginPage() {
     setError('');
     setLoading(true);
     try {
-      const res = await fetch('/api/auth/login', {
+      const { res, data } = await request('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password }),
-      });
-      const data = await res.json().catch(() => ({}));
+      }, 'No internet connection. Try again.');
       if (!res.ok) throw new Error(data.error || 'Sign in failed. Try again.');
       window.location.href = data.role === 'employee' ? '/tasks' : '/dashboard';
     } catch (err) {

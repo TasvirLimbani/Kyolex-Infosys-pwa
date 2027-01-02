@@ -5,6 +5,7 @@ import { STATUSES, PRIORITIES, todayStr, prettyDate } from '@/lib/constants';
 import Icon from './Icon';
 import PartyInput from './PartyInput';
 import Select from './Select';
+import useParties, { partyKey } from './useParties';
 
 const EMPTY = { partyName: '', partyNumber: '', dueDate: '', status: 'pending', amount: '', assigneeId: '', priority: 'medium', notes: '', employeeNote: '' };
 
@@ -12,7 +13,7 @@ export default function TaskForm({ task, onSaved, onDelete }) {
   const editing = Boolean(task);
   const [form, setForm] = useState(editing ? { ...EMPTY, ...task, amount: String(task.amount || 0) } : EMPTY);
   const [employees, setEmployees] = useState([]);
-  const [parties, setParties] = useState(null); // null until loaded
+  const { parties, complete } = useParties({ quick: true });
   const [autoFilled, setAutoFilled] = useState(false); // the number came from an earlier task of this party
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -20,7 +21,6 @@ export default function TaskForm({ task, onSaved, onDelete }) {
 
   useEffect(() => {
     api('/api/employees?active=1').then((d) => setEmployees(d.employees)).catch(() => {});
-    api('/api/parties').then((d) => setParties(d.parties)).catch(() => {});
   }, []);
 
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
@@ -28,12 +28,16 @@ export default function TaskForm({ task, onSaved, onDelete }) {
   // Typing an earlier party's full name fills its number too, unless another number was typed by hand.
   // Changing the name after that takes the filled number out again.
   function onPartyType(name) {
-    const match = (parties || []).find((p) => p.name.toLowerCase() === name.trim().toLowerCase());
+    const match = (parties || []).find((p) => partyKey(p.name) === partyKey(name));
     const mayFill = autoFilled || !form.partyNumber;
     const filled = Boolean(match?.number && mayFill);
     setForm((f) => ({ ...f, partyName: name, partyNumber: filled ? match.number : autoFilled ? '' : f.partyNumber }));
     setAutoFilled(filled);
   }
+  // the name was typed before its party was loaded
+  useEffect(() => {
+    if (!editing && parties && form.partyName && !form.partyNumber) onPartyType(form.partyName);
+  }, [parties]); // eslint-disable-line react-hooks/exhaustive-deps
   function onPartyPick(p) {
     setForm((f) => ({ ...f, partyName: p.name, partyNumber: p.number || '' }));
     setAutoFilled(Boolean(p.number));
@@ -43,7 +47,7 @@ export default function TaskForm({ task, onSaved, onDelete }) {
     setAutoFilled(false);
   }
   const typed = form.partyName.trim().toLowerCase();
-  const newParty = !editing && parties && typed.length > 2 && !parties.some((p) => p.name.toLowerCase().includes(typed));
+  const newParty = !editing && complete && typed.length > 2 && !parties.some((p) => p.name.toLowerCase().includes(typed));
 
   async function submit(e) {
     e.preventDefault();

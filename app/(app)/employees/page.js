@@ -1,7 +1,8 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '@/lib/client';
 import { ROLES, labelOf, initialsOf } from '@/lib/constants';
+import { recall, remember } from '@/lib/store';
 import { useUser } from '@/components/UserContext';
 import CountUp from '@/components/CountUp';
 import EmployeeForm from '@/components/EmployeeForm';
@@ -11,6 +12,7 @@ import Icon from '@/components/Icon';
 import Skeleton from '@/components/Skeleton';
 import Toast from '@/components/Toast';
 import { EmpStatusBadge } from '@/components/Badges';
+import useAllTasks from '@/components/useAllTasks';
 
 export default function EmployeesPage() {
   const user = useUser();
@@ -24,6 +26,29 @@ export default function EmployeesPage() {
     api('/api/employees').then((d) => setList(d.employees)).catch((e) => setError(e.message));
   }, []);
   useEffect(() => { if (user.role === 'admin') load(); }, [load, user.role]);
+
+  // The employee list of the API has no task count, so the pending tasks are counted from all the tasks.
+  // The counts of the last visit are on screen until the new ones are in.
+  const [saved, setSaved] = useState(null);
+  useEffect(() => setSaved(recall(`pending-${user.id}`)), [user.id]);
+  const { tasks, done, error: countError, loadMore } = useAllTasks(`oldest-${user.id}`);
+  useEffect(() => { if (user.role === 'admin' && !done && !countError) loadMore(6); }, [user.role, tasks, done, countError, loadMore]);
+  // One short request gives most or all of the pending tasks at once; the months above then add what it left out.
+  const [first, setFirst] = useState(null);
+  useEffect(() => {
+    if (user.role === 'admin') api('/api/tasks?status=pending').then((d) => setFirst(d.tasks)).catch(() => {});
+  }, [user.role]);
+  const pending = useMemo(() => {
+    const counts = {};
+    const byId = new Map([...(done ? [] : first || []), ...(tasks || [])].map((t) => [t.id, t]));
+    byId.forEach((t) => {
+      const code = t.assigneeId.toLowerCase();
+      if (t.status === 'pending') counts[code] = (counts[code] || 0) + 1;
+    });
+    return counts;
+  }, [tasks, first, done]);
+  useEffect(() => { if (done) remember(`pending-${user.id}`, pending); }, [done, pending, user.id]);
+  const counts = done ? pending : saved || (first ? pending : null);
 
   if (user.role !== 'admin') return <p className="empty">Only admins can manage employees.</p>;
 
@@ -55,6 +80,9 @@ export default function EmployeesPage() {
       </Hero>
 
       {error && <p className="form-error">{error}</p>}
+      {list && countError && (
+        <p className="form-error load-error">Pending tasks were not counted. {countError} <button className="link-btn" onClick={() => loadMore(6)}>Try again</button></p>
+      )}
       {!list ? (
         !error && <Skeleton label="Loading employees" />
       ) : (
@@ -69,7 +97,11 @@ export default function EmployeesPage() {
               </div>
               <div className="emp-foot">
                 <EmpStatusBadge status={e.status} />
-                <span className="emp-count"><b>{e.taskCount}</b> {e.taskCount === 1 ? 'task' : 'tasks'}</span>
+                <span className={`emp-count ${counts && !done && !countError ? 'updating' : ''}`}>
+                  {counts ? (
+                    <><b><CountUp value={counts[e.employeeId.toLowerCase()] || 0} /></b> pending</>
+                  ) : countError ? 'Not counted' : <i className="shimmer" role="status" aria-label="Counting tasks" />}
+                </span>
                 <button className="icon-btn" onClick={() => setModal({ employee: e })} aria-label={`Edit ${e.name}`}><Icon name="edit" size={18} /></button>
                 {e.id !== user.id && (
                   <button className="icon-btn danger" onClick={() => remove(e)} aria-label={`Delete ${e.name}`}><Icon name="trash" size={18} /></button>
